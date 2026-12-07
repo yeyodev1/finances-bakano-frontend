@@ -130,10 +130,5 @@ const kpis = computed(() => {
   @include lg {
     flex: 1 1 calc(25% - #{$sp-3});
   }
-
-  @include xl {
-    flex: 1 1 0;
-    min-width: 168px;
-  }
 }
 </style>
