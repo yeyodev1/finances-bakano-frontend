@@ -26,6 +26,17 @@ const routes: Array<RouteRecordRaw> = [
         meta: { title: 'Cobros del mes', icon: 'fa-solid fa-file-invoice-dollar', requiresAuth: true },
       },
       {
+        path: 'cobros/stripe',
+        name: 'StripeInbox',
+        component: () => import('@/views/StripeInboxView'),
+        meta: {
+          title: 'Stripe por asignar',
+          icon: 'fa-brands fa-stripe-s',
+          requiresAuth: true,
+          roles: ['superadmin', 'admin', 'vendedor'],
+        },
+      },
+      {
         path: 'clientes',
         name: 'Clients',
         component: () => import('@/views/ClientsView'),

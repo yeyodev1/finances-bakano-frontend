@@ -19,6 +19,8 @@ export interface RegisterPaymentInput {
   reference?: string
   notes?: string
   receipt?: File | null
+  /** El cobro ya está cubierto y la persona confirmó que igual entra (saldo a favor). */
+  confirmarExceso?: boolean
 }
 
 export interface RegisterPaymentResult {
@@ -117,6 +119,7 @@ export const usePaymentsStore = defineStore('payments', {
         if (input.reference) form.append('reference', input.reference)
         if (input.notes) form.append('notes', input.notes)
         if (input.receipt) form.append('receipt', input.receipt)
+        if (input.confirmarExceso) form.append('confirmarExceso', 'true')
 
         const raw = (await api.registerPayment(form)) as unknown as
           | Payment

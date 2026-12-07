@@ -8,11 +8,13 @@ import AppDrawer from './AppDrawer.vue'
 import { useUiStore } from '@/stores/ui'
 import { useUserStore } from '@/stores/user'
 import { useSettingsStore } from '@/stores/settings'
+import { useStripeInboxStore } from '@/stores/submissions'
 
 const route = useRoute()
 const ui = useUiStore()
 const userStore = useUserStore()
 const settings = useSettingsStore()
+const inbox = useStripeInboxStore()
 
 watch(
   () => route.meta?.title,
@@ -25,6 +27,8 @@ watch(
 onMounted(() => {
   void settings.load()
   if (!userStore.user) void userStore.bootstrap()
+  // Contador del menú: la ruta es solo para quien cobra.
+  if (userStore.isStaff) void inbox.count()
 })
 </script>
 

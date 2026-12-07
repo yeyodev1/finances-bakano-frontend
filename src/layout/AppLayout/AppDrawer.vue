@@ -57,6 +57,7 @@ async function handleLogout() {
           >
             <i :class="item.icon" class="drawer__icon" />
             <span>{{ item.title }}</span>
+            <span v-if="item.badge" class="drawer__badge">{{ item.badge }}<span class="visually-hidden"> pendientes</span></span>
             <i class="fa-solid fa-chevron-right drawer__chevron" />
           </RouterLink>
         </nav>
@@ -71,6 +72,16 @@ async function handleLogout() {
 </template>
 
 <style scoped lang="scss">
+.drawer__badge {
+  margin-left: auto;
+  padding: 1px $sp-2;
+  border-radius: $radius-full;
+  background: $alert-error;
+  color: $text-light;
+  font-size: $fs-xs;
+  font-weight: 700;
+}
+
 .drawer__overlay {
   position: fixed;
   inset: 0;
@@ -181,6 +192,10 @@ async function handleLogout() {
   margin-left: auto;
   font-size: $fs-xs;
   opacity: 0.4;
+}
+
+.drawer__badge + .drawer__chevron {
+  margin-left: $sp-2;
 }
 
 .drawer__logout {

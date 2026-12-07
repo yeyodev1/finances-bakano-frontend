@@ -359,8 +359,126 @@ export interface Client {
   guarantee?: ClientGuarantee | null
 
   stripeCustomerId?: string | null
+  stripeCustomerIds?: string[]
+  /** Quién lo dio de alta, desde dónde y con qué primer pago. Null en clientes viejos. */
+  alta?: ClientAlta | null
   createdAt: string
   updatedAt: string
+}
+
+// ── Alta con primer pago (CONTRATO 1 del backend) ───────────────
+export type PrimerPagoMetodo = 'transferencia' | 'efectivo' | 'cheque' | 'transferencia_o_cheque' | 'otro'
+
+export type PrimerPago =
+  | { tipo: 'stripe'; stripeChargeId: string }
+  | { tipo: 'manual'; monto: number; fecha: string; metodo: PrimerPagoMetodo; referencia?: string }
+  | { tipo: 'acuerdo'; fecha: string; monto: number }
+  | { tipo: 'cortesia'; motivo: string }
+
+export interface ClientAlta {
+  creadoPor: { userId?: string | null; nombre: string; email?: string | null }
+  creadoEn: string
+  origen: 'ui' | 'mcp' | 'stripe'
+  primerPago: PrimerPago & { monto?: number; fecha?: string; metodo?: string; referencia?: string }
+}
+
+// ── Cobros de Stripe (bandeja, buscador y ficha) ────────────────
+export interface StripeSuscripcion {
+  id: string
+  estado: string
+  producto: string
+  monto: number
+  moneda: string
+  intervalo: string | null
+  proximoCobro: string | null
+  diaCobro: number | null
+  tarjeta: { marca: string; ultimos4: string; vence: string } | null
+}
+
+export interface StripeCargo {
+  id: string
+  monto: number
+  moneda: string
+  fecha: string
+  estado: string
+  reembolsado: boolean
+  descripcion: string | null
+  customerId: string | null
+  email: string | null
+  nombre: string | null
+  reciboUrl: string | null
+  stripeUrl: string
+  /** Si ya está en Finanzas: como pago del servicio o como recarga CRM. */
+  aplicado: { tipo: 'pago'; cliente: string; periodo: string } | { tipo: 'crm'; cliente: string } | null
+}
+
+export interface StripePerfil {
+  id: string
+  nombre: string
+  email: string | null
+  telefono: string | null
+  creado: string
+  aviso: string | null
+  stripeUrl: string
+  suscripciones: StripeSuscripcion[]
+  cargos: StripeCargo[]
+  /** Solo en el buscador: a qué cliente está vinculado. */
+  vinculado?: { clientId: string; nombre: string } | null
+}
+
+export interface StripeBusqueda {
+  perfiles: StripePerfil[]
+  clientesConEseCorreo: Array<{ clientId: string; nombre: string }>
+}
+
+export interface StripeSugerencia {
+  clientId: string
+  nombre: string
+  motivo: string
+  score: number
+}
+
+export interface StripeBandejaItem {
+  chargeId: string
+  motivo: 'posible_duplicado' | 'sin_cliente'
+  detalle: string | null
+  monto: number | null
+  moneda: string
+  fecha: string
+  nombre: string | null
+  email: string | null
+  customerId: string | null
+  descripcion: string | null
+  producto: string | null
+  esCrm: boolean
+  reciboUrl: string | null
+  stripeUrl: string
+  sugerencias: StripeSugerencia[]
+}
+
+export interface StripeBandeja {
+  /** Cargos pendientes en toda la bandeja; `items` son los de esta página. */
+  total: number
+  perfiles: number
+  pagina: number
+  paginas: number
+  porPagina: number
+  items: StripeBandejaItem[]
+}
+
+export interface StripeCrmResumen {
+  mesActual: number
+  total: number
+  ultimos: Array<{ fecha: string; monto: number; descripcion: string | null; chargeId: string }>
+}
+
+export interface StripeFicha {
+  configurado: boolean
+  perfiles: StripePerfil[]
+  /** Perfiles con el mismo correo cuando no hay ninguno vinculado. */
+  sugeridos: Array<{ id: string; nombre: string; email: string | null }>
+  crm: StripeCrmResumen
+  suscripcion: StripeSuscripcion | null
 }
 
 export interface Invoice {

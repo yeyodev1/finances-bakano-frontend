@@ -1,17 +1,23 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { BaseTabs } from '@/components/base'
 import NotificationsTab from './NotificationsTab.vue'
 import BrandTab from './BrandTab.vue'
 import SoundTab from './SoundTab.vue'
+import StripeReportsTab from './StripeReportsTab.vue'
+import { useUserStore } from '@/stores/user'
+
+const userStore = useUserStore()
 
 const tab = ref('notifications')
 
-const tabs = [
+const tabs = computed(() => [
   { value: 'notifications', label: 'Notificaciones', icon: 'fa-solid fa-bell' },
   { value: 'brand', label: 'Marca', icon: 'fa-solid fa-palette' },
   { value: 'sound', label: 'Sonidos', icon: 'fa-solid fa-volume-high' },
-]
+  // Los reportes los ve quien cobra (el backend vuelve a verificarlo).
+  ...(userStore.isStaff ? [{ value: 'stripe', label: 'Revisión Stripe', icon: 'fa-brands fa-stripe-s' }] : []),
+])
 </script>
 
 <template>
@@ -26,6 +32,7 @@ const tabs = [
     <Transition name="fade-slide" mode="out-in">
       <NotificationsTab v-if="tab === 'notifications'" key="notifications" />
       <SoundTab v-else-if="tab === 'sound'" key="sound" />
+      <StripeReportsTab v-else-if="tab === 'stripe'" key="stripe" />
       <BrandTab v-else key="brand" />
     </Transition>
   </div>

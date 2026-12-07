@@ -35,6 +35,23 @@ const billing = computed<Row[]>(() => [
   },
 ])
 
+const PAGO_TIPO: Record<string, string> = { stripe: 'Stripe', manual: 'pago', acuerdo: 'acuerdo', cortesia: 'cortesía' }
+const ORIGEN: Record<string, string> = { ui: 'Finanzas', mcp: 'Metrics', stripe: 'bandeja de Stripe' }
+
+/** "Alta: 7 dic 2026 por Ana · Finanzas · primer pago Stripe $300 (ch_…)". */
+const alta = computed(() => {
+  const a = props.client.alta
+  if (!a) return 'Alta: sin dato'
+  const p = a.primerPago
+  const detalle =
+    p.tipo === 'cortesia'
+      ? `cortesía (${p.motivo})`
+      : [PAGO_TIPO[p.tipo], p.monto !== undefined ? formatMoney(p.monto) : '', p.fecha ? `el ${formatDate(p.fecha)}` : '', p.referencia ? `(${p.referencia})` : '']
+          .filter(Boolean)
+          .join(' ')
+  return `Alta: ${formatDate(a.creadoEn)} por ${a.creadoPor.nombre} · ${ORIGEN[a.origen] ?? a.origen} · primer pago ${detalle}`
+})
+
 const rules = computed<Row[]>(() => [
   {
     label: 'Auto-desactivación',
@@ -59,6 +76,8 @@ const rules = computed<Row[]>(() => [
 
 <template>
   <div class="info">
+    <p class="alta"><i class="fa-solid fa-user-plus" aria-hidden="true" /> {{ alta }}</p>
+
     <BaseCard title="Contacto">
       <ul class="rows">
         <li v-for="row in contact" :key="row.label">
@@ -111,6 +130,19 @@ const rules = computed<Row[]>(() => [
 </template>
 
 <style scoped lang="scss">
+.alta {
+  grid-column: 1 / -1;
+  @include flex(row, flex-start, flex-start, $sp-2);
+  font-size: $fs-sm;
+  color: $text-secondary;
+  overflow-wrap: anywhere;
+
+  i {
+    color: $primary;
+    margin-top: 3px;
+  }
+}
+
 .info {
   display: grid;
   grid-template-columns: 1fr;
