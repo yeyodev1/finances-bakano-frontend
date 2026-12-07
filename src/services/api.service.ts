@@ -29,7 +29,11 @@ import type {
   PaymentMethod,
   PaymentSubmission,
   CrmConsumptionList,
+  PrimerPago,
+  StripeBandeja,
+  StripeBusqueda,
   StripeCustomerRow,
+  StripeFicha,
   StripeImportResult,
   Refund,
   RefundReason,
@@ -129,8 +133,11 @@ class ApiService extends APIBase {
     const { data } = await this.get<Client>(`clients/${id}`)
     return data
   }
-  async createClient(payload: Partial<Client>) {
-    const { data } = await this.post<Client>('clients', payload)
+  /** El alta lleva `primerPago`; la respuesta dice cómo quedó aplicado y si se vinculó Stripe. */
+  async createClient(payload: Partial<Client> & { primerPago?: PrimerPago; origen?: 'ui' | 'stripe' }) {
+    const { data } = await this.post<
+      Client & { primerPagoResultado?: string | null; stripeVinculado?: string | null; linkedSales?: number }
+    >('clients', payload)
     return data
   }
   async updateClient(id: string, payload: Partial<Client>) {
@@ -353,7 +360,7 @@ class ApiService extends APIBase {
     return data.customers
   }
   async stripeLinkCustomer(payload: { clientId: string; stripeCustomerId: string }) {
-    const { data } = await this.post<{ message: string; client: Client }>(
+    const { data } = await this.post<{ message: string; client: Client; pendientes?: Array<{ detalle: string }> }>(
       'stripe/import/link',
       payload,
     )
@@ -364,6 +371,38 @@ class ApiService extends APIBase {
     const { data } = await this.delete<{ message: string; client: Client }>(
       `stripe/import/link/${clientId}${suffix}`,
     )
+    return data
+  }
+  /** Perfiles de Stripe por correo, nombre o id de cargo (ch_), con suscripción y últimos cargos. */
+  async stripeBuscar(q: string) {
+    const { data } = await this.get<StripeBusqueda>(`stripe/buscar${qs({ q })}`, undefined, { timeout: 45000 })
+    return data
+  }
+  /** Bandeja de cargos sin cliente o posibles duplicados, de a 40 por página. Lee Stripe: tarda. */
+  async stripePorAsignar(pagina = 1) {
+    const { data } = await this.get<StripeBandeja>(`stripe/por-asignar${qs({ pagina })}`, undefined, { timeout: 90000 })
+    return data
+  }
+  async stripeContarPorAsignar() {
+    const { data } = await this.get<{ total: number }>('stripe/por-asignar/contar')
+    return data.total
+  }
+  /** `destino` solo si el mes del cargo ya está pagado y la persona lo elige. */
+  async stripeAsignar(payload: { chargeId: string; clientId: string; destino?: 'mes_siguiente' | 'saldo_a_favor' }) {
+    const { data } = await this.post<{ mensaje: string }>('stripe/asignar', payload, undefined, { timeout: 45000 })
+    return data
+  }
+  async stripeDescartar(chargeId: string, motivo: string) {
+    const { data } = await this.post<{ message: string }>(`stripe/por-asignar/${chargeId}/descartar`, { motivo })
+    return data
+  }
+  async stripeFicha(clientId: string) {
+    const { data } = await this.get<StripeFicha>(`stripe/cliente/${clientId}`, undefined, { timeout: 45000 })
+    return data
+  }
+  /** Reportes de mantenimiento en modo ver (nunca se manda `aplicar`). */
+  async stripeReporte<T>(que: 'crm-en-servicio' | 'suscripciones-repetidas') {
+    const { data } = await this.post<T>(`stripe/mantenimiento/${que}`, {}, undefined, { timeout: 120000 })
     return data
   }
   async stripeImportCharges(clientId: string) {

@@ -37,6 +37,9 @@ const collapsed = computed(() => ui.sidebarCollapsed)
         <Transition name="fade">
           <span v-if="!collapsed" class="sidebar__label">{{ item.title }}</span>
         </Transition>
+        <span v-if="item.badge" class="sidebar__badge" :class="{ 'sidebar__badge--dot': collapsed }">
+          {{ item.badge }}<span class="visually-hidden"> pendientes</span>
+        </span>
         <span v-if="collapsed" class="sidebar__tooltip">{{ item.title }}</span>
       </RouterLink>
     </nav>
@@ -156,6 +159,27 @@ const collapsed = computed(() => ui.sidebarCollapsed)
 
 .sidebar__label {
   @include truncate;
+}
+
+.sidebar__badge {
+  margin-left: auto;
+  min-width: 22px;
+  padding: 1px $sp-2;
+  border-radius: $radius-full;
+  background: $alert-error;
+  color: $text-light;
+  font-size: $fs-xs;
+  font-weight: 700;
+  text-align: center;
+
+  &--dot {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    min-width: 18px;
+    padding: 0 4px;
+    font-size: 10px;
+  }
 }
 
 .sidebar__tooltip {

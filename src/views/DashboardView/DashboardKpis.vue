@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { BaseSkeleton, BaseStatCard } from '@/components/base'
 import { useFormat } from '@/composables/useFormat'
+import api from '@/services/api.service'
+import { useDashboardStore } from '@/stores/dashboard'
 import type { DashboardSummary } from '@/types'
 
 const props = withDefaults(
@@ -10,6 +12,25 @@ const props = withDefaults(
 )
 
 const { formatMoney } = useFormat()
+const dashboard = useDashboardStore()
+
+/** Recargas CRM aparte: nunca suman en "Cobrado por servicio". null = no se pudo leer. */
+const crm = ref<{ mes: number; total: number } | null>(null)
+watch(
+  () => dashboard.period,
+  async (period) => {
+    try {
+      const [mes, todo] = await Promise.all([
+        api.listCrmConsumption({ period, limit: 1 }),
+        api.listCrmConsumption({ limit: 1 }),
+      ])
+      crm.value = { mes: mes.totals.total, total: todo.totals.total }
+    } catch {
+      crm.value = null
+    }
+  },
+  { immediate: true },
+)
 
 const kpis = computed(() => {
   const s = props.summary
@@ -26,7 +47,7 @@ const kpis = computed(() => {
     },
     {
       key: 'collected',
-      label: 'Cobrado',
+      label: 'Cobrado por servicio',
       value: formatMoney(s.collectedAmount),
       icon: 'fa-solid fa-circle-check',
       tone: 'success',
@@ -48,6 +69,18 @@ const kpis = computed(() => {
       tone: s.overdueAmount > 0 ? 'danger' : 'neutral',
       hint: `${s.invoicesOverdue} en mora`,
     },
+    ...(crm.value
+      ? [
+          {
+            key: 'crm',
+            label: 'Recargas CRM',
+            value: formatMoney(crm.value.mes),
+            icon: 'fa-solid fa-bolt',
+            tone: 'info',
+            hint: `Total ${formatMoney(crm.value.total)} · no es pago del servicio`,
+          },
+        ]
+      : []),
   ]
 })
 </script>
@@ -55,7 +88,7 @@ const kpis = computed(() => {
 <template>
   <section class="kpis" aria-label="Indicadores del período">
     <template v-if="loading && !summary">
-      <BaseSkeleton v-for="n in 4" :key="n" height="104px" radius="14px" class="kpis__item" />
+      <BaseSkeleton v-for="n in 5" :key="n" height="104px" radius="14px" class="kpis__item" />
     </template>
 
     <TransitionGroup v-else name="list" tag="div" class="kpis__grid">

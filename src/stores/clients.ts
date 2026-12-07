@@ -373,7 +373,7 @@ export const useClientsStore = defineStore('clients', {
       if (this.current?._id === client._id) this.current = client
     },
 
-    async create(payload: Partial<Client>) {
+    async create(payload: Parameters<typeof api.createClient>[0]) {
       this.saving = true
       try {
         const created = await api.createClient(payload)

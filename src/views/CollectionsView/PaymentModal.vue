@@ -10,6 +10,8 @@ import {
   BaseTextarea,
 } from '@/components/base'
 import ReceiptDropzone from './ReceiptDropzone.vue'
+import ExcessChoiceModal, { type PagoPrevio } from '@/components/stripe/ExcessChoiceModal.vue'
+import api from '@/services/api.service'
 import { useToast } from '@/composables/useToast'
 import { useFormat } from '@/composables/useFormat'
 import { PAYMENT_METHOD_LABELS, PAYMENT_METHOD_OPTIONS, apiErrorMessage } from '@/stores/clients'
@@ -67,13 +69,34 @@ function validate(): boolean {
   Object.keys(errors).forEach((k) => delete errors[k])
   if (!props.invoice) errors.invoice = 'Cobro no válido'
   if (Number(form.amount) <= 0) errors.amount = 'El monto debe ser mayor a cero'
-  if (Number(form.amount) > balance.value + 0.009)
-    errors.amount = `El monto supera el saldo pendiente (${formatMoney(balance.value)})`
   if (!form.paidAt) errors.paidAt = 'Selecciona la fecha del pago'
   return Object.keys(errors).length === 0
 }
 
-async function submit() {
+// Pago en exceso: el backend responde 409 con lo ya pagado y la persona decide.
+const exceso = ref<{ mensaje: string; pagos: PagoPrevio[] } | null>(null)
+const excesoOpen = ref(false)
+
+function nextPeriod(period: string) {
+  const d = new Date(Number(period.slice(0, 4)), Number(period.slice(5, 7)), 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+
+async function onExcesoChoose(destino: 'mes_siguiente' | 'saldo_a_favor') {
+  const invoice = props.invoice
+  if (!invoice) return
+  if (destino === 'saldo_a_favor') return submit({ confirmarExceso: true })
+  try {
+    const raw = invoice.clientId as string | Client
+    const clientId = typeof raw === 'object' ? raw._id : raw
+    const next = await api.createAdvanceInvoice({ clientId, period: nextPeriod(invoice.period) })
+    await submit({ invoiceId: next._id })
+  } catch (error) {
+    toast.error('No se pudo crear el cobro del mes siguiente', apiErrorMessage(error))
+  }
+}
+
+async function submit(opts: { confirmarExceso?: boolean; invoiceId?: string } = {}) {
   if (!props.invoice) return
   if (!validate()) {
     toast.warning('Revisa el formulario', 'Corrige los campos marcados para continuar.')
@@ -82,7 +105,8 @@ async function submit() {
 
   try {
     const result = await store.register({
-      invoiceId: props.invoice._id,
+      invoiceId: opts.invoiceId ?? props.invoice._id,
+      confirmarExceso: opts.confirmarExceso,
       amount: Number(form.amount),
       paidAt: form.paidAt,
       method: form.method,
@@ -96,9 +120,16 @@ async function submit() {
       'Pago registrado',
       `${formatMoney(Number(form.amount))} para ${props.invoice.clientName}.${extra}`,
     )
+    excesoOpen.value = false
     emit('registered')
     emit('update:modelValue', false)
   } catch (error) {
+    const e = error as { status?: number; data?: { codigo?: string; detalle?: { pagos?: PagoPrevio[] } } }
+    if (e.status === 409 && e.data?.codigo === 'PAGO_EN_EXCESO') {
+      exceso.value = { mensaje: apiErrorMessage(error), pagos: e.data.detalle?.pagos ?? [] }
+      excesoOpen.value = true
+      return
+    }
     toast.error('No se pudo registrar el pago', apiErrorMessage(error))
   }
 }
@@ -129,7 +160,9 @@ async function submit() {
         <BaseCurrencyInput
           v-model="form.amount"
           label="Monto del pago"
-          :hint="`Saldo ${formatMoney(balance)}. Si cobras menos, el resto queda pendiente.`"
+          :hint="Number(form.amount) > balance + 0.009
+            ? `Es más que el saldo (${formatMoney(balance)}): te pediremos confirmarlo.`
+            : `Saldo ${formatMoney(balance)}. Si cobras menos, el resto queda pendiente.`"
           :error="errors.amount"
         />
         <BaseDatePicker
@@ -159,11 +192,18 @@ async function submit() {
       <BaseButton variant="ghost" icon="fa-solid fa-xmark" @click="emit('update:modelValue', false)">
         Cancelar
       </BaseButton>
-      <BaseButton variant="success" icon="fa-solid fa-hand-holding-dollar" :loading="store.saving" @click="submit">
+      <BaseButton variant="success" icon="fa-solid fa-hand-holding-dollar" :loading="store.saving" @click="submit()">
         Registrar pago
       </BaseButton>
     </template>
   </BaseModal>
+  <ExcessChoiceModal
+    v-model="excesoOpen"
+    :mensaje="exceso?.mensaje || ''"
+    :pagos="exceso?.pagos || []"
+    :loading="store.saving"
+    @choose="onExcesoChoose"
+  />
 </template>
 
 <style scoped lang="scss">

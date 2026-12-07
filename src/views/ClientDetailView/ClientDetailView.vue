@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { BaseEmptyState, BaseSkeleton, BaseTabs } from '@/components/base'
+import { BaseButton, BaseEmptyState, BaseSkeleton, BaseTabs } from '@/components/base'
 import ClientDetailHeader from './ClientDetailHeader.vue'
 import ClientInvoicesTab from './ClientInvoicesTab.vue'
 import ClientPaymentsTab from './ClientPaymentsTab.vue'
 import ClientInfoTab from './ClientInfoTab.vue'
 import ClientLifecycleTab from './ClientLifecycleTab.vue'
+import ClientStripeTab from './ClientStripeTab.vue'
 import ClientReactivateModal from './ClientReactivateModal.vue'
 import ClientBackfillModal from './ClientBackfillModal.vue'
 import ClientFormModal from '../ClientsView/ClientFormModal.vue'
@@ -67,8 +68,17 @@ const tabs = computed(() => [
     icon: 'fa-solid fa-timeline',
     badge: client.value?.lifecycleHistory?.length || undefined,
   },
+  { value: 'stripe', label: 'Stripe y CRM', icon: 'fa-brands fa-stripe-s' },
   { value: 'info', label: 'Información', icon: 'fa-solid fa-circle-info' },
 ])
+
+/** Cobra por Stripe pero sin perfil: el webhook no sabe de quién son sus pagos. */
+const stripeSinPerfil = computed(
+  () =>
+    client.value?.paymentMethod === 'stripe' &&
+    !client.value.stripeCustomerId &&
+    !client.value.stripeCustomerIds?.length,
+)
 
 async function load() {
   notFound.value = false
@@ -176,6 +186,12 @@ async function revokeAccess() {
         @pay="pickerOpen = true"
       />
 
+      <div v-if="stripeSinPerfil" class="detail__warn" role="alert">
+        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true" />
+        <span>Sus pagos de Stripe no se registran solos: vincúlalo.</span>
+        <BaseButton size="sm" icon="fa-solid fa-link" @click="tab = 'stripe'">Vincular perfil de Stripe</BaseButton>
+      </div>
+
       <BaseTabs v-model="tab" :tabs="tabs" />
 
       <Transition name="fade-slide" mode="out-in">
@@ -193,6 +209,7 @@ async function revokeAccess() {
           :client="client"
           @refresh="load"
         />
+        <ClientStripeTab v-else-if="tab === 'stripe'" :key="`stripe-${clientId}`" :client="client" @changed="load" />
         <ClientInfoTab v-else :key="`info-${clientId}`" :client="client" />
       </Transition>
 
@@ -226,6 +243,22 @@ async function revokeAccess() {
 .detail {
   @include flex-col($sp-5);
   padding-bottom: $sp-10;
+}
+
+.detail__warn {
+  @include flex(row, flex-start, center, $sp-3);
+  flex-wrap: wrap;
+  padding: $sp-3 $sp-4;
+  border-radius: $radius-sm;
+  background: $alert-warning-bg;
+  border: 1px solid rgba($alert-warning, 0.35);
+  color: $primary-dark;
+  font-size: $fs-sm;
+  font-weight: 600;
+
+  i {
+    color: $alert-warning;
+  }
 }
 
 .detail__skeleton {

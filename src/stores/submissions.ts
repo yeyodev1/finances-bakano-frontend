@@ -3,6 +3,7 @@ import api from '@/services/api.service'
 import { apiErrorMessage } from './clients'
 import type {
   PaymentSubmission,
+  StripeBandejaItem,
   StripeCustomerRow,
   StripeImportResult,
   SubmissionStatus,
@@ -186,6 +187,84 @@ export const useStripeImportStore = defineStore('stripeImport', {
         return this.lastImport
       } finally {
         this.importing = null
+      }
+    },
+  },
+})
+
+export interface StripeInboxState {
+  items: StripeBandejaItem[]
+  /** Cargos pendientes en toda la bandeja: alimenta el contador del menú. */
+  total: number
+  perfiles: number
+  pagina: number
+  paginas: number
+  loading: boolean
+  /** chargeId que se está asignando o descartando: el estado es POR FILA. */
+  workingId: string | null
+  error: string | null
+}
+
+/** Bandeja "Pagos de Stripe por asignar": cargos sin cliente o posibles duplicados. */
+export const useStripeInboxStore = defineStore('stripeInbox', {
+  state: (): StripeInboxState => ({
+    items: [],
+    total: 0,
+    perfiles: 0,
+    pagina: 1,
+    paginas: 1,
+    loading: false,
+    workingId: null,
+    error: null,
+  }),
+
+  actions: {
+    async fetch(pagina?: number) {
+      this.loading = true
+      this.error = null
+      try {
+        const r = await api.stripePorAsignar(pagina ?? this.pagina)
+        Object.assign(this, { items: r.items, total: r.total, perfiles: r.perfiles, pagina: r.pagina, paginas: r.paginas })
+      } catch (error) {
+        this.error = apiErrorMessage(error, 'No se pudo cargar la bandeja de Stripe')
+      } finally {
+        this.loading = false
+      }
+    },
+
+    /** Solo el número, sin leer Stripe: barato para el menú. */
+    async count() {
+      try {
+        this.total = await api.stripeContarPorAsignar()
+      } catch {
+        /* el contador es informativo: si falla, el menú sigue sin número */
+      }
+    },
+
+    drop(chargeId: string) {
+      const before = this.items.length
+      this.items = this.items.filter((i) => i.chargeId !== chargeId)
+      if (this.items.length < before) this.total = Math.max(this.total - 1, 0)
+    },
+
+    async assign(payload: { chargeId: string; clientId: string; destino?: 'mes_siguiente' | 'saldo_a_favor' }) {
+      this.workingId = payload.chargeId
+      try {
+        const r = await api.stripeAsignar(payload)
+        this.drop(payload.chargeId)
+        return r
+      } finally {
+        this.workingId = null
+      }
+    },
+
+    async dismiss(chargeId: string, motivo: string) {
+      this.workingId = chargeId
+      try {
+        await api.stripeDescartar(chargeId, motivo)
+        this.drop(chargeId)
+      } finally {
+        this.workingId = null
       }
     },
   },

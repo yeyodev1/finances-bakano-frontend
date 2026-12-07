@@ -1,21 +1,25 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
+import { useStripeInboxStore } from '@/stores/submissions'
 
 export interface NavItem {
   name: string
   path: string
   title: string
   icon: string
+  /** Contador junto al título (p. ej. cargos de Stripe por asignar). */
+  badge?: number
 }
 
-const ORDER = ['Dashboard', 'Collections', 'Clients', 'Payments', 'Users', 'Settings']
+const ORDER = ['Dashboard', 'Collections', 'StripeInbox', 'Clients', 'Payments', 'Users', 'Settings']
 
 const PRIMARY = ['Dashboard', 'Collections', 'Clients', 'Payments']
 
 export function useNavItems() {
   const router = useRouter()
   const userStore = useUserStore()
+  const inbox = useStripeInboxStore()
 
   const items = computed<NavItem[]>(() => {
     const role = userStore.user?.role ?? null
@@ -36,6 +40,7 @@ export function useNavItems() {
           path: route.path || '/',
           title: String(meta.title ?? route.name ?? ''),
           icon: String(meta.icon),
+          badge: route.name === 'StripeInbox' ? inbox.total || undefined : undefined,
         }
       })
       .sort((a, b) => {
